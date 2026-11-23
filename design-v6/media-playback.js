@@ -46,43 +46,75 @@ window.mountPortfolioVideo = (video, src, poster, title, openPreview) => {
     return;
   }
 
-  let startupDeadline;
-  let useOriginal = false;
-  const showRetry = () => {
-    clearTimeout(startupDeadline);
-    useOriginal = true;
+  let deadline;
+  let attempt = 0;
+  let disposed = false;
+  let retry = false;
+  const filename = src.startsWith('media/') ? src.slice(6) : '';
+  const compact = portfolioMobileVideos.has(filename)
+    ? src.replace(/(?:\.web-preview)?\.mp4$/, '.mobile-fast.mp4') : src;
+  const clearDeadline = () => clearTimeout(deadline);
+  const showRetry = (message = '加载失败，点击重试') => {
+    if (disposed) return;
+    clearDeadline();
+    attempt++;
+    retry = true;
+    video.pause();
     video.controls = false;
     button.hidden = false;
     button.disabled = false;
-    status.textContent = '加载失败，点击重试';
+    status.textContent = message;
   };
-  video.addEventListener('error', showRetry);
+  const armDeadline = () => {
+    clearDeadline();
+    deadline = setTimeout(() => showRetry('加载超时，点击重试'), 20000);
+  };
+  video.addEventListener('error', () => showRetry());
   video.addEventListener('playing', () => {
-    clearTimeout(startupDeadline);
+    clearDeadline();
     video.controls = true;
     button.hidden = true;
     button.disabled = false;
     status.textContent = '';
   });
+  // Also recover when a video stalls after playback has begun.
+  video.addEventListener('waiting', () => { if (!video.paused) armDeadline(); });
+  video.addEventListener('pause', clearDeadline);
   video.addEventListener('ended', () => {
+    clearDeadline();
     video.controls = false;
     button.hidden = false;
   });
-  button.addEventListener('click', () => {
+  const play = () => {
+    if (disposed) return;
+    const currentAttempt = ++attempt;
+    button.hidden = false;
     button.disabled = true;
     status.textContent = '正在加载视频…';
-    const filename = src.startsWith('media/') ? src.slice('media/'.length) : '';
-    const playbackSource = !useOriginal && matchMedia('(max-width: 760px)').matches &&
-      portfolioMobileVideos.has(filename)
-      ? src.replace(/(?:\.web-preview)?\.mp4$/, '.mobile-fast.mp4')
-      : src;
-    if (video.getAttribute('src') !== playbackSource || video.error) video.src = playbackSource;
-    startupDeadline = setTimeout(() => {
+    // The same source policy is used by case videos and the work dialog.
+    const playbackSource = matchMedia('(max-width: 760px)').matches || retry ? compact : src;
+    if (video.getAttribute('src') !== playbackSource || retry || video.error) {
+      video.src = playbackSource;
+      video.load();
+    }
+    armDeadline();
+    const pending = video.play();
+    pending?.catch(error => {
+      if (disposed || currentAttempt !== attempt) return;
+      showRetry(error.name === 'NotAllowedError' ? '点击播放视频' : '加载失败，点击重试');
+    });
+  };
+  button.addEventListener('click', play);
+  return {
+    play,
+    destroy() {
+      disposed = true;
+      attempt++;
+      clearDeadline();
       video.pause();
       video.removeAttribute('src');
       video.load();
-      showRetry();
-    }, 20000);
-    video.play().catch(showRetry);
-  });
+      button.remove();
+    },
+  };
 };

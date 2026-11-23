@@ -41,3 +41,14 @@
   font-size: 13px;
 }
 .portfolio-video-start:focus-visible { outline: 3px solid #315d91; outline-offset: -4px; }
+
+/* Reserve a visible player before metadata arrives; the close control stays above it. */
+#workModal.work-video-only .modal-inner { position: relative; }
+#workModal.work-video-only .modal-inner > video[aria-label] {
+  width: min(420px, calc(100vw - 24px));
+  height: min(747px, calc(100svh - 24px));
+  background: #111820;
+}
+#workModal .portfolio-video-start { background: #111820; }
+.portfolio-video-start:disabled { opacity: 1; cursor: wait; }
+.portfolio-video-start:hover .portfolio-video-icon { background: #173b55; }

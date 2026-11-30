@@ -1,6 +1,6 @@
 // Only choose mobile encodes that are part of the published site.
 const portfolioMobileVideos = new Set([
-  'film-promo-montage.mp4',
+  'film-promo-montage.web-preview.mp4',
   '1154b42f5dd54fd18bc4d599dba766b8.mp4',
   '2031691df40644b680dadf8b86a7753f.mp4',
   '27d2fb350e90484e81b1c260513d3edd.mp4',
